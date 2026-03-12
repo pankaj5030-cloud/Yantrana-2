@@ -1,0 +1,78 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mummy Guard v11</title>
+    <style>
+        body { background: #050505; color: #00ff00; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; padding: 20px; }
+        .status-box { border: 2px dashed #00ff00; padding: 20px; border-radius: 15px; margin-top: 100px; background: rgba(0,255,0,0.05); }
+        .safe { color: #00ff00; font-size: 24px; font-weight: bold; }
+        .alert-btn { background: #f00; color: #fff; border: none; padding: 15px 30px; border-radius: 50px; font-size: 20px; cursor: pointer; margin-top: 30px; box-shadow: 0 0 20px #f00; }
+        #log { font-size: 12px; color: #666; margin-top: 20px; }
+    </style>
+</head>
+<body onload="startMonitoring()">
+    <h2>🛡️ यंत्रणा: मम्मी सुरक्षा कवच</h2>
+    
+    <div class="status-box">
+        <div id="status" class="safe">सिस्टम सक्रिय है (Active)</div>
+        <p>पापा या पंकज के पास होने पर यह 'Safe' रहेगा।</p>
+    </div>
+
+    <button class="alert-btn" onclick="sendEmergencyAlert()">🚨 तत्काल मदद (SOS)</button>
+
+    <div id="log">सेंसर स्कैनिंग चालू है...</div>
+
+    <script>
+        // पापा के फोन का ब्लूटूथ नाम यहाँ डालें
+        const PAPA_DEVICE = "PAPA_MOBILE_NAME"; 
+        const FB_URL = "https://mom-chat-4a94e-default-rtdb.firebaseio.com/mummy_security.json";
+
+        async function startMonitoring() {
+            // हर 2 मिनट में ऑटो-चेक
+            setInterval(async () => {
+                await checkSecurity();
+            }, 120000);
+        }
+
+        async function checkSecurity() {
+            document.getElementById('log').innerText = "स्कैनिंग: आसपास के सिग्नल की जाँच...";
+            
+            navigator.geolocation.getCurrentPosition(async (pos) => {
+                const lat = pos.coords.latitude;
+                const lon = pos.coords.longitude;
+                const mapsLink = `https://www.google.com/maps?q=${lat},${lon}`;
+
+                // ब्लूटूथ स्कैनिंग (पापा की मौजूदगी चेक करना)
+                let isPapaNear = false;
+                try {
+                    const devices = await navigator.bluetooth.getDevices();
+                    isPapaNear = devices.some(d => d.name === PAPA_DEVICE);
+                } catch (e) { isPapaNear = false; }
+
+                // अगर पापा पास नहीं हैं, तो फायरबेस पर 'Silent अपडेट' भेजें
+                const payload = {
+                    time: new Date().toLocaleString(),
+                    location: mapsLink,
+                    papa_nearby: isPapaNear ? "YES" : "NO",
+                    status: isPapaNear ? "SAFE" : "MONITORING"
+                };
+
+                await fetch(FB_URL, { method: "POST", body: JSON.stringify(payload) });
+            });
+        }
+
+        async function sendEmergencyAlert() {
+            // आपकी आवाज़ वाला SOS ट्रिगर या बटन दबाने पर
+            alert("पंकज को अलर्ट भेज दिया गया है!");
+            const emergencyData = {
+                alert: "SOS BUTTON PRESSED",
+                time: new Date().toLocaleString(),
+                priority: "HIGH"
+            };
+            await fetch(FB_URL, { method: "POST", body: JSON.stringify(emergencyData) });
+        }
+    </script>
+</body>
+</html>
